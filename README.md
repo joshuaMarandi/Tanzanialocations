@@ -39,7 +39,7 @@ The library is very straight forward, at the very top of the library is country 
  
  
 >>> tanzania.Mbeya.districts.Rungwe.wards
-['ward_post_code', 'Bulyaga', 'Bagamoyo', 'Makandana', 'Msasani', 'Kawetele', 'Itagata', 'Ibigi', 'Kyimo', 'Suma', 'Masoko', 'Mpuguso', 'Malindo', 'Lufingo', 'Kiwira', 'Nkunga', 'Ikuti', 'Kisondela', 'Ilima', 'Bujela', 'Masukulu', 'Kisiba', 'Kabula', 'Lupata', 'Kambasegela', 'Kisegese', 'Itete', 'Lufilyo', 'Lwangwa', 'Mpombo', 'Isange', 'Kandete', 'Luteba', 'Isongole', 'Kinyala', 'Matwebe', 'Masebe', 'Swaya', 'Iponjola', 'Lupepo', 'Ndanto', 'Ntaba', 'Mpata']
+['Bulyaga', 'Bagamoyo', 'Makandana', 'Msasani', 'Kawetele', 'Itagata', 'Ibigi', 'Kyimo', 'Suma', 'Masoko', 'Mpuguso', 'Malindo', 'Lufingo', 'Kiwira', 'Nkunga', 'Ikuti', 'Kisondela', 'Ilima', 'Bujela', 'Masukulu', 'Kisiba', 'Kabula', 'Lupata', 'Kambasegela', 'Kisegese', 'Itete', 'Lufilyo', 'Lwangwa', 'Mpombo', 'Isange', 'Kandete', 'Luteba', 'Isongole', 'Kinyala', 'Matwebe', 'Masebe', 'Swaya', 'Iponjola', 'Lupepo', 'Ndanto', 'Ntaba', 'Mpata']
 
 ```
 
@@ -115,16 +115,98 @@ You can also access grouped locations such as all districts, wards and street as
 >>> mtaa.wards
 ......
 >>> len(mtaa.wards)
-3964
+4076
 >>> mtaa.districts
 ......
 >>> len(mtaa.districts)
-158
+169
 >>>mtaa.streets
 .....
 >>> len(mtaa.streets)
-16741
+17333
 ```
+
+## HTTP API
+
+The [api](api) folder has a read-only JSON API, so any language or app can use the locations. It needs Python 3.9 or newer.
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
+pip install -r api/requirements.txt
+uvicorn api.main:app
+```
+
+It runs on http://127.0.0.1:8000, with interactive docs at http://127.0.0.1:8000/docs.
+
+| Endpoint | Returns |
+| --- | --- |
+| `GET /regions` | All regions |
+| `GET /regions/{region}/districts` | Districts in a region |
+| `GET /regions/{region}/districts/{district}/wards` | Wards in a district |
+| `GET /regions/{region}/districts/{district}/wards/{ward}/streets` | Streets in a ward, with their places |
+| `GET /search?q=kariakoo&level=ward&limit=20` | Locations matching a name (`level` and `limit` are optional) |
+| `GET /postcodes/{code}` | Regions, districts or wards with a post code |
+
+Add a slug to the end of a list URL to get that one location, e.g. `/regions/mbeya/districts/rungwe`. Every item includes its `url`, so you can go down a level by appending to it:
+
+```js
+const api = "http://127.0.0.1:8000";
+const regions = await (await fetch(`${api}/regions`)).json();
+const districts = await (await fetch(`${api}${regions[0].url}/districts`)).json();
+```
+
+Notes on the data:
+
+- It covers all 31 regions, including Zanzibar, where a street is a shehia.
+- Wards and post codes were checked against the [TCRA postcode register](https://www.tcra.go.tz/services/postcodes) in December 2026.
+- Five wards are not in that register but are kept: Moguteni, Kasulu Mjini, Muganza, Mwanga B and Kinyope.
+- Sinonik and Ngereyani (Longido) have no streets in the register, so their street lists are empty.
+- Zanzibar, and streets added from the register, have no places listed.
+- Streets have no post code of their own; the API gives them their ward's.
+
+To run the tests: `pip install -r api/requirements-dev.txt`, then `python -m pytest`.
+
+### Hosting on a VPS
+
+For Ubuntu or Debian, with a domain pointing at the server. Secure the server first: SSH keys only, a firewall that allows only SSH, 80 and 443, and automatic updates.
+
+From your computer, in the project folder:
+
+```bash
+ssh USER@YOUR_IP "mkdir -p ~/tanzania-api"
+scp -r api locations deploy USER@YOUR_IP:~/tanzania-api/
+```
+
+On the server:
+
+```bash
+sudo apt update && sudo apt install -y python3-venv nginx certbot python3-certbot-nginx
+
+# The code belongs to root, so the API itself can't change it
+sudo mkdir -p /opt/tanzania-api
+sudo cp -r ~/tanzania-api/. /opt/tanzania-api/
+sudo chown -R root:root /opt/tanzania-api
+sudo chmod -R u=rwX,go=rX /opt/tanzania-api
+cd /opt/tanzania-api
+sudo python3 -m venv .venv
+sudo .venv/bin/pip install -r api/requirements.txt
+
+# Run the API in the background and on every boot
+sudo cp deploy/tanzania-api.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now tanzania-api
+sleep 5; curl http://127.0.0.1:8000/          # should print the counts
+
+# Put nginx in front of it, then add HTTPS
+sudo cp deploy/nginx.conf /etc/nginx/sites-available/tanzania-api
+sudo sed -i 's/api.example.com/YOUR_DOMAIN/' /etc/nginx/sites-available/tanzania-api
+sudo ln -s /etc/nginx/sites-available/tanzania-api /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d YOUR_DOMAIN
+```
+
+To update the API, repeat the `scp`, `cp`, `chown` and `chmod` commands, then `sudo systemctl restart tanzania-api`. To get security fixes for its packages, run `sudo /opt/tanzania-api/.venv/bin/pip install -U -r /opt/tanzania-api/api/requirements.txt` and restart it. Logs: `journalctl -u tanzania-api`.
 
 ## From other languages ?
 

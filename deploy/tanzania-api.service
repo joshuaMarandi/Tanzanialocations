@@ -1,0 +1,37 @@
+[Unit]
+Description=Tanzania Locations API
+After=network.target
+
+[Service]
+# A throwaway account with no password, home folder or login
+DynamicUser=true
+WorkingDirectory=/opt/tanzania-api
+Environment=PYTHONDONTWRITEBYTECODE=1
+# 127.0.0.1: only nginx, on this server, can reach it directly
+ExecStart=/opt/tanzania-api/.venv/bin/uvicorn api.main:app --host 127.0.0.1 --port 8000 --proxy-headers --no-server-header
+Restart=always
+RestartSec=3
+
+# It can't take the server down with it
+MemoryMax=512M
+CPUQuota=80%
+TasksMax=100
+
+# It can't write files, gain privileges or see other users' data
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# It can only talk to this server, not out to the internet
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target

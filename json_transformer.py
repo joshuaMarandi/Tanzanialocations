@@ -26,7 +26,7 @@ class JsonTransformer(object):
     def load_csv_names(self) -> Iterable:
         return (
             csv_file
-            for csv_file in os.listdir(self.regions_path)
+            for csv_file in sorted(os.listdir(self.regions_path))
             if csv_file.endswith(".csv")
         )
 
@@ -53,13 +53,10 @@ class JsonTransformer(object):
                     place,
                 ) = record_row
 
-                region, r_pcode,
-                region, district, ward, street, place, = (
-                    region.capitalize(),
-                    district.capitalize(),
-                    ward.capitalize(),
-                    street.capitalize(),
-                    place.capitalize(),
+                # Some cells contain line breaks, so collapse whitespace too
+                region, district, ward, street, place = (
+                    " ".join(name.split()).capitalize()
+                    for name in (region, district, ward, street, place)
                 )
 
                 if index == 0:
@@ -84,8 +81,10 @@ class JsonTransformer(object):
                     payload[region]["districts"][district] = {
                         "district_post_code": d_pcode,
                         "wards": {
-                            "ward_post_code": w_pcode,
-                            ward: {"streets": {street: [place]}},
+                            ward: {
+                                "ward_post_code": w_pcode,
+                                "streets": {street: [place]},
+                            },
                         },
                     }
 
@@ -127,7 +126,7 @@ class JsonTransformer(object):
         try:
             if isinstance(region_name, str) or isinstance(region_name, Path):
                 full_region_path = f"{self.regions_path}/{region_name}"
-                with open(full_region_path, "r") as region:
+                with open(full_region_path, "r", encoding="utf-8-sig", newline="") as region:
                     reader = csv.reader(region, delimiter=",")
                     header = next(reader)
                     processed_json = self.csv_to_json(reader)
@@ -146,9 +145,7 @@ class JsonTransformer(object):
             regions = self.load_csv_names()
             tanzania = {}
             for region in regions:
-                region_name = region[:-4].capitalize()
-                tanzania[region_name] = self.region_as_json(region)[
-                    region_name]
+                tanzania.update(self.region_as_json(region))
             return tanzania
         except TypeError as error:
             print(error)
@@ -157,6 +154,6 @@ class JsonTransformer(object):
 
 if __name__ == "__main__":
     transformer = JsonTransformer("locations")
-    with open("tanzania.json", "w") as nchi:
+    with open("mtaa/tanzania_json.py", "w") as nchi:
         country_json = transformer.tanzania_as_json()
         json.dump(country_json, nchi)
