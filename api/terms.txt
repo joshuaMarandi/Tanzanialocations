@@ -1,0 +1,19 @@
+TANZANIA LOCATIONS API BY NOTE TZ - TERMS OF USE
+
+The API at https://tzlocations.note.co.tz is free to use, including in commercial projects, on these conditions:
+
+1. Give credit. Show this where users of your app or website can see it, such as the footer, the About page or near your address form:
+
+   <a href="https://tzlocations.note.co.tz">Location data: Tanzania Locations API by NOTE TZ</a>
+
+   If you can't show a link, use the text: Location data: Tanzania Locations API by NOTE TZ (tzlocations.note.co.tz)
+
+2. Use it fairly. Stay within the request limits and cache responses where you can. Access may be blocked for anyone who overloads the API or does not give credit.
+
+3. No guarantee. The data and the service are provided as they are. They may contain mistakes, change or be unavailable, so check anything important with the official source.
+
+These terms cover the use of this hosted API. The source code has its own MIT license.
+
+SOURCES
+- Post codes and wards: Tanzania Communications Regulatory Authority (TCRA). This API is not run or endorsed by TCRA.
+- Original data and package: mtaa by Kalebu, and tanzania-locations-db by HackEAC

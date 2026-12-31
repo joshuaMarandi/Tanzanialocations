@@ -1,0 +1,32 @@
+Use the Tanzania Locations API by NOTE TZ in this project whenever Tanzanian locations are needed: regions, districts, wards, streets (mtaa, village or shehia) and post codes. Do not hardcode or invent locations; get them from the API.
+
+BASE URL: https://tzlocations.note.co.tz
+Read-only JSON over GET. No API key. It can be called from the browser or from a server. OpenAPI schema: /openapi.json
+
+ENDPOINTS
+GET /regions
+GET /regions/{region}/districts
+GET /regions/{region}/districts/{district}/wards
+GET /regions/{region}/districts/{district}/wards/{ward}/streets
+GET /search?q=kariakoo&level=ward&limit=20
+    q: 2 to 100 characters. level (optional): region, district, ward, street or place. limit (optional): 1 to 100, default 20.
+GET /postcodes/{code}    e.g. /postcodes/53515
+
+RESPONSES
+Lists are plain JSON arrays, sorted by name, without pagination.
+Region, district or ward: {"slug":"kiwira","name":"Kiwira","post_code":"53515","url":"/regions/mbeya/districts/rungwe/wards/kiwira"}
+Street: {"slug":"ibula","name":"Ibula","url":"/regions/mbeya/districts/rungwe/wards/kiwira/streets/ibula","places":["Ibula","Kanyegele"]}
+Search result: {"level":"ward","name":"Kiwira","post_code":"53515","parents":[{"level":"region","slug":"mbeya","name":"Mbeya"},{"level":"district","slug":"rungwe","name":"Rungwe"}],"url":"..."}
+Post code lookup: an array of matching regions, districts or wards, each with its "parents".
+
+HOW TO USE IT
+- To go down a level, add the next level's name to an item's url: BASE URL + item.url + "/districts", then "/wards", then "/streets". Do not build slugs yourself.
+- For an address form, use four dependent selects: region, district, ward, street. Load each one when the one above it is chosen, and clear the ones below when it changes.
+- Names repeat across Tanzania, so identify a location by its url, not its name. When saving an address, store the url and the names. Streets have no post code of their own; use the ward's.
+- Two wards have no streets, and many streets have an empty "places" list, including all of Zanzibar. Handle empty lists, and let the user type the street if it is not listed.
+- Errors are JSON with a "detail" field: 404 not found, 422 invalid search. Requests are limited to about 10 per second per IP address; on 429, wait a moment and retry.
+- The data rarely changes, so cache responses for a day or more, and wait until the user pauses typing before searching.
+
+CREDIT (required by the terms: https://tzlocations.note.co.tz/terms)
+Show this where users of the app or website can see it, such as the footer, the About page or near the address form:
+<a href="https://tzlocations.note.co.tz">Location data: Tanzania Locations API by NOTE TZ</a>

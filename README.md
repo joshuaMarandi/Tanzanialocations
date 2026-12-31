@@ -128,16 +128,24 @@ You can also access grouped locations such as all districts, wards and street as
 
 ## HTTP API
 
-The [api](api) folder has a read-only JSON API, so any language or app can use the locations. It needs Python 3.9 or newer.
+The locations are also available as a free public API, with no key needed, so any language or app can use them:
 
-```bash
-python -m venv .venv
-.venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
-pip install -r api/requirements.txt
-uvicorn api.main:app
+- **API:** https://tzlocations.note.co.tz
+- **Interactive docs:** https://tzlocations.note.co.tz/docs
+
+### Credit is required
+
+If you use the hosted API, show this where your users can see it ([full terms](https://tzlocations.note.co.tz/terms)):
+
+```html
+<a href="https://tzlocations.note.co.tz">Location data: Tanzania Locations API by NOTE TZ</a>
 ```
 
-It runs on http://127.0.0.1:8000, with interactive docs at http://127.0.0.1:8000/docs.
+### Using an AI coding agent?
+
+Copy the prompt at https://tzlocations.note.co.tz/prompt and paste it into Claude, Cursor, Copilot or another agent. It explains the endpoints, the responses and the credit.
+
+### Endpoints
 
 | Endpoint | Returns |
 | --- | --- |
@@ -151,9 +159,13 @@ It runs on http://127.0.0.1:8000, with interactive docs at http://127.0.0.1:8000
 Add a slug to the end of a list URL to get that one location, e.g. `/regions/mbeya/districts/rungwe`. Every item includes its `url`, so you can go down a level by appending to it:
 
 ```js
-const api = "http://127.0.0.1:8000";
-const regions = await (await fetch(`${api}/regions`)).json();
-const districts = await (await fetch(`${api}${regions[0].url}/districts`)).json();
+const api = "https://tzlocations.note.co.tz";
+const get = async (path) => (await fetch(api + path)).json();
+
+const regions = await get("/regions");
+const districts = await get(`${regions[0].url}/districts`);
+const wards = await get(`${districts[0].url}/wards`);
+const streets = await get(`${wards[0].url}/streets`);
 ```
 
 Notes on the data:
@@ -164,6 +176,19 @@ Notes on the data:
 - Sinonik and Ngereyani (Longido) have no streets in the register, so their street lists are empty.
 - Zanzibar, and streets added from the register, have no places listed.
 - Streets have no post code of their own; the API gives them their ward's.
+
+### Running it yourself
+
+It needs Python 3.10 or newer.
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # Linux/macOS: source .venv/bin/activate
+pip install -r api/requirements.txt
+uvicorn api.main:app
+```
+
+It runs on http://127.0.0.1:8000, with docs at http://127.0.0.1:8000/docs.
 
 To run the tests: `pip install -r api/requirements-dev.txt`, then `python -m pytest`.
 

@@ -1,20 +1,61 @@
 """Read-only HTTP API for Tanzania locations. Run: uvicorn api.main:app"""
 from enum import Enum
+from pathlib import Path
 from typing import List, Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
 
 from .data import LEVELS, Location, load, slugify
 
+SITE = "https://tzlocations.note.co.tz"
+CREDIT = "Location data: Tanzania Locations API by NOTE TZ"
+TERMS = (Path(__file__).parent / "terms.txt").read_text(encoding="utf-8")
+PROMPT = (Path(__file__).parent / "prompt.txt").read_text(encoding="utf-8")
+
+DESCRIPTION = f"""
+Regions, districts, wards, streets and places of Tanzania, including Zanzibar. Free, with no API key.
+
+### Credit is required
+
+Show this where users of your app or website can see it:
+
+```html
+<a href="{SITE}">{CREDIT}</a>
+```
+
+By using the API you accept the [terms of use](/terms).
+
+### Using an AI coding agent?
+
+Paste this [ready-made prompt](/prompt) into Claude, Cursor, Copilot or another agent, and it will know how to use the API.
+"""
+
 app = FastAPI(
-    title="Tanzania Locations API",
-    description="Regions, districts, wards, streets and places of Tanzania, including Zanzibar.",
+    title="Tanzania Locations API by NOTE TZ",
+    description=DESCRIPTION,
+    terms_of_service=f"{SITE}/terms",
     version="1.0.0",
 )
-# Public, read-only data: let any website call it.
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
+# Public, read-only data: let any website call it, whatever headers its HTTP library adds.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["GET"],
+    allow_headers=["*"],
+    expose_headers=["X-Attribution", "Link"],
+)
+
+
+@app.middleware("http")
+async def add_credit(request, call_next):
+    response = await call_next(request)
+    response.headers["X-Attribution"] = f"{CREDIT} ({SITE})"
+    response.headers["Link"] = f'<{SITE}/terms>; rel="terms-of-service"'
+    return response
+
 
 TANZANIA = load()
 ALL = list(TANZANIA.walk())
@@ -116,7 +157,26 @@ def find(*names: str) -> Location:
 @app.get("/", tags=["info"])
 def index():
     counts = {f"{level}s": sum(n.level == level for n in ALL) for level in LEVELS}
-    return {"name": app.title, "docs": "/docs", "counts": counts}
+    return {
+        "name": app.title,
+        "docs": "/docs",
+        "prompt": "/prompt",
+        "terms": "/terms",
+        "credit": f"{CREDIT} ({SITE})",
+        "counts": counts,
+    }
+
+
+@app.get("/terms", response_class=PlainTextResponse, tags=["info"])
+def terms():
+    """Terms of use, including the credit to show."""
+    return TERMS
+
+
+@app.get("/prompt", response_class=PlainTextResponse, tags=["info"])
+def prompt():
+    """A prompt to paste into an AI coding agent so that it can use this API."""
+    return PROMPT
 
 
 @app.get("/regions", response_model=List[Item], tags=["locations"])

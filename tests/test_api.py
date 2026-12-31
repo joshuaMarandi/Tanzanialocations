@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from api.main import ALL, app
+from api.main import ALL, CREDIT, PROMPT, SITE, app
 
 client = TestClient(app)
 
@@ -14,6 +14,36 @@ def get(path, status=200, **params):
 def test_counts():
     counts = get("/")["counts"]
     assert (counts["regions"], counts["districts"], counts["wards"]) == (31, 169, 4076)
+
+
+def test_credit_terms_and_prompt():
+    response = client.get("/regions")
+    assert CREDIT in response.headers["x-attribution"]
+    assert isinstance(response.json(), list)
+    link = f'<a href="{SITE}">{CREDIT}</a>'
+    for path in ("/terms", "/prompt"):
+        page = client.get(path)
+        assert page.status_code == 200 and link in page.text
+        assert page.headers["content-type"].startswith("text/plain")
+
+
+def test_browsers_may_send_extra_headers():
+    response = client.options(
+        "/regions",
+        headers={
+            "Origin": "https://example.com",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+
+
+def test_prompt_examples_are_true():
+    ward = "/regions/mbeya/districts/rungwe/wards/kiwira"
+    assert get(ward)["post_code"] == "53515" and f'"url":"{ward}"' in PROMPT
+    assert {"Ibula", "Kanyegele"} <= set(get(f"{ward}/streets/ibula")["places"])
+    assert sum(n.level == "ward" and not n.children for n in ALL) == 2
 
 
 def test_walk_from_region_to_street():
